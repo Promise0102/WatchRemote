@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标前景：四向箭头，限制在中心安全区（108/192 内） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+
+    <!-- 上箭头（抖音切下一个） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M96,54 L116,86 L76,86 Z" />
+    <!-- 下箭头（抖音切上一个） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M96,138 L116,106 L76,106 Z" />
+    <!-- 左箭头（上一页） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,96 L86,76 L86,116 Z" />
+    <!-- 右箭头（下一页） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M138,96 L106,76 L106,116 Z" />
+</vector>

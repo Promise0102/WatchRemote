@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+
+    <!-- 蓝色圆角背景 -->
+    <path
+        android:fillColor="#1E6FE0"
+        android:pathData="M16,8 h160 a16,16 0 0 1 16,16 v144 a16,16 0 0 1 -16,16 h-160 a16,16 0 0 1 -16,-16 v-144 a16,16 0 0 1 16,-16 z" />
+
+    <!-- 上箭头（抖音切下一个） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M96,40 L128,80 L64,80 Z" />
+    <!-- 下箭头（抖音切上一个） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M96,152 L128,112 L64,112 Z" />
+    <!-- 左箭头（上一页） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,96 L80,64 L80,128 Z" />
+    <!-- 右箭头（下一页） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M152,96 L112,64 L112,128 Z" />
+</vector>
