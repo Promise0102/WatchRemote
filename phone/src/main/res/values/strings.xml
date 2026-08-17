@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">手表遥控·手机端</string>
+    <string name="app_name">WatchRemote</string>
     <string name="accessibility_desc">用于模拟滑动手势和点击，配合手表控制抖音切换视频、小说翻页。</string>
     <string name="hint">使用步骤：\n1. 开启无障碍服务；\n2. 启动 TCP 服务；\n3. 手机与手表连接同一 WiFi（或手机开热点）；\n4. 在手表 App 中输入上方显示的 IP 并连接。\n\n⚠ 连接总是断？请在手机最近任务中把本应用下拉锁定，并在系统设置关闭本应用的省电/后台限制（OPPO：设置→电池→后台耗电管理→允许后台运行），防止服务被杀。</string>
 </resources>

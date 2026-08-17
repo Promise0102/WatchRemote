@@ -15,10 +15,15 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+    }
 
-        // 仅打包 32 位架构（armeabi-v7a），与手机端保持一致
-        ndk {
-            abiFilters += listOf("armeabi-v7a")
+    // ABI 拆分：一次构建同时产出 32 位（armeabi-v7a）与 64 位（arm64-v8a）独立 APK
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = false
         }
     }
 
