@@ -1,0 +1,12 @@
+<resources>
+    <string name="page_indicator">%1$d  /  %2$d</string>
+    <string name="duration_seconds">%1$d 秒</string>
+    <string name="slider_value">%1$d%2$s</string>
+    <string name="preview_action">模拟%1$s%2$s</string>
+    <string name="service_title">轻拨 · 腕上遥控</string>
+    <string name="service_summary">使用手表切换视频和翻页</string>
+    <string name="service_description">在你开启接收后，轻拨会核对前台应用的包名与窗口范围，在选定的应用或练习页上模拟点击和滑动。轻拨不读取页面文字、不截屏。可随时在轻拨中关闭接收，或在系统设置中关闭本服务。</string>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>qingbo_handset_v1</item>
+    </string-array>
+</resources>

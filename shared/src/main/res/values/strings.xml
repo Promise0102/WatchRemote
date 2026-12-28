@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">轻拨</string>
+    <color name="app_background">#060609</color>
+    <color name="launcher_blue">#1B70FA</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:colorAccent">#2378FF</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+</resources>

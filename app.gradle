@@ -1,0 +1,64 @@
+android {
+    namespace 'cn.qingbo.remote'
+    compileSdk 35
+
+    defaultConfig {
+        // The two Data Layer endpoints must have identical application IDs and signing keys.
+        applicationId 'cn.qingbo.remote'
+        minSdk 26
+        targetSdk 35
+        versionCode project.name == 'watch' ? 10202 : 10201
+        versionName '1.2.0'
+        resConfigs 'zh', 'en'
+    }
+    sourceSets.main {
+        java.srcDir '../shared/src/main/java'
+        res.srcDir '../shared/src/main/res'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        if (System.getenv('QINGBO_KEYSTORE')) {
+            localRelease {
+                storeFile file(System.getenv('QINGBO_KEYSTORE'))
+                storePassword System.getenv('QINGBO_PASSWORD')
+                keyAlias 'qingbo'
+                keyPassword System.getenv('QINGBO_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv('QINGBO_KEYSTORE')) {
+                signingConfig signingConfigs.localRelease
+            }
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), rootProject.file('proguard-rules.pro')
+        }
+    }
+    lint { abortOnError true }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            maxHeapSize = '1400m'
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            systemProperty 'qingbo.preview', rootProject.file('preview').absolutePath
+            jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED',
+                    '--add-opens=java.base/java.util=ALL-UNNAMED',
+                    '--add-opens=java.base/java.io=ALL-UNNAMED'
+        }
+    }
+}
+dependencies {
+    implementation 'com.google.android.gms:play-services-wearable:19.0.0'
+    // Noise XX protects temporary sessions on unbonded BLE links. JAXB is not used at runtime.
+    implementation('com.github.auties00:noise-java:1.2') { transitive = false }
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.13'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

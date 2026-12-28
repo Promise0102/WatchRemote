@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+apply from: rootProject.file('app.gradle')
+
+android {
+    sourceSets.main.java.srcDir 'src/client/java'
+    buildFeatures { buildConfig true }
+    flavorDimensions += 'platform'
+    productFlavors {
+        wear {
+            dimension 'platform'
+            buildConfigField 'boolean', 'CLASSIC', 'false'
+        }
+        classic {
+            dimension 'platform'
+            applicationIdSuffix '.classic'
+            buildConfigField 'boolean', 'CLASSIC', 'true'
+        }
+    }
+}
