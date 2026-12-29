@@ -28,7 +28,7 @@ final class DialView extends ViewGroup {
     private void deliverSingle(){
         firstUp=-1;
         if(isShown() && owner.dialVisible() && !owner.locked && !quick
-                && link.mode==Wire.VIDEO && link.slot()==downPhone && link.online()==firstOnline) trigger(PRIMARY);
+                && link.mode==Wire.VIDEO && link.slot()==downPhone && link.online()==firstOnline) pressButton(PRIMARY);
     }
     private final Runnable hold=this::heldLong;
     private void heldLong(){
@@ -49,7 +49,7 @@ final class DialView extends ViewGroup {
             b.setPadding(0,0,0,0);b.setBackground(null);b.setStateListAnimator(null);
             b.setMinHeight(0);b.setMinWidth(0);b.setMinimumHeight(0);b.setMinimumWidth(0);
             b.setHapticFeedbackEnabled(false);b.setSoundEffectsEnabled(false);
-            b.setOnClickListener(v->{if(!owner.locked)trigger(id);});
+            b.setOnClickListener(v->pressButton(id));
             b.setOnLongClickListener(v->{
                 if(owner.locked)return true;
                 if(id==AUTO)owner.showPage(WatchActivity.SPEED);
@@ -78,7 +78,8 @@ final class DialView extends ViewGroup {
         String[] words=quick? new String[]{"","增加音量","让手机返回","减小音量","","","","返回蓝环","更多设置"}:
                 new String[]{"切换视频与小说","上一"+suffix,link.mode==Wire.BOOK?"下一页":"播放或暂停","下一"+suffix,
                         !link.online()?"连接手机":link.auto()?"停止自动":"每"+link.interval()+"秒切换，长按调速",
-                        "更多设置","当前手机 "+link.slot()+"，点按切换","向左滑","向右滑"};
+                        "更多设置","当前手机 "+link.slot()+"，点按切换",
+                        link.mode==Wire.BOOK?"上一页":"向右滑",link.mode==Wire.BOOK?"下一页":"向左滑"};
         for(int i=0;i<targets.length;i++){
             targets[i].setContentDescription(words[i]);
             targets[i].setVisibility(words[i].isEmpty()?INVISIBLE:VISIBLE);
@@ -127,7 +128,7 @@ final class DialView extends ViewGroup {
         int state=canvas.save();canvas.translate(offsetX,offsetY);canvas.scale(w/200f,w/200f);
         face.draw(canvas,logicalH);canvas.restoreToCount(state);
     }
-    private void trigger(int key){
+    private void pressButton(int key){
         if(owner.locked||!owner.dialVisible())return;
         animateRing(key);
         if(quick){
@@ -136,7 +137,10 @@ final class DialView extends ViewGroup {
             else if(key==PRIMARY)owner.phoneBack();
             else if(key==RIGHT)owner.showPage(WatchActivity.MENU);
             else togglePanel();
-        } else owner.pressed(key);
+        } else {
+            // Light the button under the finger. Only side taps reverse the phone gesture.
+            owner.pressed(key==LEFT?RIGHT:key==RIGHT?LEFT:key);
+        }
     }
     private void tapped(int key,float x,float y,long tick) {
         if(key==NONE)return;
@@ -147,7 +151,7 @@ final class DialView extends ViewGroup {
             }
             cancelTap();firstUp=tick;x0=x;y0=y;firstOnline=link.online();
             postDelayed(single,DOUBLE_MS);
-        }else{cancelTap();trigger(key);}
+        }else{cancelTap();pressButton(key);}
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(boxes==null)return false;
@@ -191,7 +195,12 @@ final class DialView extends ViewGroup {
             if(owner.locked||!owner.dialVisible()||link.slot()!=downPhone||link.mode!=downMode)return true;
             if(dragged){
                 int direction=swipe(dx,dy,duration);
-                if(!quick&&direction!=NONE)trigger(direction);
+                if(quick){
+                    if((direction==LEFT||direction==RIGHT)&&Math.abs(dx)>=46&&Math.abs(dx)>Math.abs(dy)*1.45f)togglePanel();
+                }else if(direction!=NONE){
+                    animateRing(direction);
+                    owner.pressed(direction);
+                }
             }else if(duration>=0&&duration<HOLD_MS){
                 tapped(downKey,x,y,e.getEventTime());
             }

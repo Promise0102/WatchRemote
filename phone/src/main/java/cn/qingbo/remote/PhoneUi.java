@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -176,8 +177,10 @@ final class PhoneUi {
     }
     final class Sheet {
         final Dialog dialog;
-        final LinearLayout body;
+        final LinearLayout body,canvas;
         final ScrollView scroll;
+        final FrameLayout outer;
+        private boolean pinned;
         Sheet(String title) {
             dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -187,7 +190,7 @@ final class PhoneUi {
             w.setDimAmount(.46f);w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             w.setGravity(Gravity.BOTTOM);w.setWindowAnimations(android.R.style.Animation_Dialog);
             w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            LinearLayout canvas=u.col();
+            canvas=u.col();
             GradientDrawable bg=u.round(card,28);
             float rad=u.dp(29);bg.setCornerRadii(new float[]{rad,rad,rad,rad,0,0,0,0});
             canvas.setBackground(bg);
@@ -205,7 +208,7 @@ final class PhoneUi {
             body=u.col();u.pad(body,0,3,0,26);
             scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
             u.add(canvas,scroll,MATCH,WRAP,1,0,0,0,0);
-            FrameLayout outer=new FrameLayout(a);
+            outer=new FrameLayout(a);
             outer.setOnClickListener(v -> close());
             canvas.setClickable(true);
             FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
@@ -214,7 +217,8 @@ final class PhoneUi {
             outer.setOnApplyWindowInsetsListener((v,insets) -> {
                 int bottom=insets.getSystemWindowInsetBottom(), top=insets.getSystemWindowInsetTop();
                 v.setPadding(insets.getSystemWindowInsetLeft(),Math.max(u.dp(34),top+u.dp(12)),insets.getSystemWindowInsetRight(),0);
-                u.pad(body,0,3,0,24+bottom/u.density);
+                u.pad(body,0,3,0,pinned?5:24+bottom/u.density);
+                if(pinned)u.pad(canvas,21,10,21,10+bottom/u.density);
                 return insets;
             });
             dialog.setContentView(outer);
@@ -222,6 +226,30 @@ final class PhoneUi {
             if(Build.VERSION.SDK_INT>=30)w.setDecorFitsSystemWindows(false);
             w.setStatusBarColor(Color.TRANSPARENT);w.setNavigationBarColor(Color.TRANSPARENT);
             if(!dark) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
+        void pinAction(View action){
+            pinned=true;
+            u.pad(canvas,21,10,21,10);
+            u.add(canvas,action,MATCH,WRAP,0,0,7,0,0);
+        }
+        void compactOnKeyboard(View... extras){
+            // Pre-30 dialogs shrink on IME show. Edge-to-edge windows can keep the
+            // same size and expose the occupied area only through window insets.
+            Rect visible=new Rect();
+            outer.getViewTreeObserver().addOnGlobalLayoutListener(()->{
+                outer.getWindowVisibleDisplayFrame(visible);
+                int available=visible.height();
+                boolean typing=available>0&&available<u.dp(height-90);
+                if(Build.VERSION.SDK_INT>=30&&outer.getRootWindowInsets()!=null){
+                    android.view.WindowInsets insets=outer.getRootWindowInsets();
+                    if(insets.isVisible(android.view.WindowInsets.Type.ime())){
+                        typing=true;
+                        available=Math.min(available,outer.getHeight()-insets.getInsets(android.view.WindowInsets.Type.ime()).bottom);
+                    }
+                }
+                int state=typing&&available<u.dp(480)?View.GONE:View.VISIBLE;
+                for(View extra:extras)if(extra.getVisibility()!=state)extra.setVisibility(state);
+            });
         }
         void show() {
             if(a.isFinishing() || a.isDestroyed()) return;

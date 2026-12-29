@@ -1,0 +1,6 @@
+<resources>
+    <string name="save_targets">保存选择（%1$d）</string>
+    <string name="target_results">已选 %1$d 个，共找到 %2$d 个</string>
+    <string name="targets_load_error">无法获取应用列表，请关闭后重试</string>
+    <string name="targets_no_matches">未找到匹配的应用，请检查是否已安装或换个名称</string>
+</resources>

@@ -60,6 +60,28 @@ public class PhoneRenderTest {
             for(int i=0;i<g.getChildCount();i++)assertTextInBounds(g.getChildAt(i));
         }
     }
+    @Test public void bothHorizontalSwipesLeaveOnlyTheSettingsList() {
+        try(ActivityController<PhoneActivity> test=Robolectric.buildActivity(PhoneActivity.class).setup()) {
+            PhoneActivity a=test.get();
+            for(float x:new float[]{130,690}){
+                a.navigate(PhoneActivity.PREFERENCES);
+                View v=org.robolectric.util.ReflectionHelpers.getField(a,"scroll");
+                assertTrue(v instanceof SwipeBackScrollView);
+                v.measure(View.MeasureSpec.makeMeasureSpec(824,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(1480,View.MeasureSpec.EXACTLY));
+                v.layout(0,0,824,1480);
+                for(int event:new int[]{0,2,1}){
+                    android.view.MotionEvent e=android.view.MotionEvent.obtain(0,100,event,event==0?x:event==2?412:824-x,330,0);
+                    v.dispatchTouchEvent(e);e.recycle();
+                }
+                assertEquals(PhoneActivity.HOME,a.page);
+                assertNull(a.sheet);
+            }
+            a.navigate(PhoneActivity.GESTURES);
+            View gestures=org.robolectric.util.ReflectionHelpers.getField(a,"scroll");
+            assertFalse(gestures instanceof SwipeBackScrollView);
+        }
+    }
     @Test public void dashboardAndControls() throws Exception {
         try(ActivityController<PhoneActivity> test=Robolectric.buildActivity(PhoneActivity.class).setup()) {
             PhoneActivity a=test.get();View v=content(a);

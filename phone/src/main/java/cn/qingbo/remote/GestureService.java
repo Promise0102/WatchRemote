@@ -64,13 +64,13 @@ public final class GestureService extends AccessibilityService {
         if (event == null || e.armedMode() == Wire.NONE) return;
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             CharSequence pkg = event.getPackageName();
-            if (pkg == null || (!pkg.toString().equals(e.profile.target(e.armedMode()))
-                    && !(pkg.toString().equals(getPackageName()) && PracticeActivity.activeMode == e.armedMode()))) {
+            if (pkg == null || !e.armedFor(pkg.toString())) {
                 e.disarm();
                 return;
             }
         }
-        if (inspect(e.profile).mode != e.armedMode()) e.disarm();
+        Target current=inspect(e.profile);
+        if (current.mode != e.armedMode() || !e.armedFor(current.pkg)) e.disarm();
     }
     @Override public void onInterrupt() { Engine.of(this).disarm(); }
     @Override public boolean onUnbind(Intent i) { detach(); return super.onUnbind(i); }
@@ -89,9 +89,10 @@ public final class GestureService extends AccessibilityService {
         final int mode;
         final Rect area;
         final boolean practice;
-        Target(Wire.Status status) { this(status, Wire.NONE, new Rect(), false); }
-        Target(Wire.Status status, int mode, Rect area, boolean practice) {
-            this.status = status; this.mode = mode; this.area = area; this.practice = practice;
+        final String pkg;
+        Target(Wire.Status status) { this(status, Wire.NONE, new Rect(), false,""); }
+        Target(Wire.Status status, int mode, Rect area, boolean practice,String pkg) {
+            this.status = status; this.mode = mode; this.area = area; this.practice = practice;this.pkg=pkg;
         }
     }
     @SuppressWarnings("deprecation")
@@ -135,7 +136,7 @@ public final class GestureService extends AccessibilityService {
             }
             // Keep practice strokes clear of the close button and local test control.
             if (own) frame.inset(0,Math.round(frame.height()*.16f));
-            return new Target(Wire.Status.OK, mode, frame, own);
+            return new Target(Wire.Status.OK, mode, frame, own,pkg);
         } catch (RuntimeException ignored) {
             return new Target(Wire.Status.OBSCURED);
         } finally {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>轻拨 1.2 · 蓝环触控</title>
+<title>轻拨 1.2.3 · 蓝环触控</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%231870ff'/%3E%3Cpath fill='white' d='M5 23L15 10H33L29 15H19L10 27ZM35 17L25 30H7L11 25H21L30 13Z'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}button,input{font:inherit;color:inherit}button{border:0;cursor:pointer;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .16s,color .18s,transform .17s}button:active{transform:scale(.97)}button:focus-visible,input:focus-visible{outline:3px solid #347eff;outline-offset:3px}svg{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}body{--bg:#f4f5f8;--card:white;--ink:#11141b;--sub:#626a7a;--rule:#dfe2e9;--blue:#1165e9;--pale:#e6efff;--rail:#e6e8ef;background:var(--bg);color:var(--ink);font:14px/1.55 "PingFang SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;margin:0}html[data-theme=dark] body{--bg:#0e1014;--card:#21242b;--ink:#f4f6fa;--sub:#b7becd;--rule:#303541;--blue:#74aaff;--pale:#1e3250;--rail:#181c24}
@@ -82,7 +82,7 @@ footer{justify-content:center;text-align:center;padding:12px 0;min-height:50px}f
 <symbol id="bluePhone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="4"/><path d="M10 19h4"/></symbol>
 <symbol id="settingsIcon" viewBox="0 0 24 24"><path d="M2 7h5m5 0h10M2 17h10m5 0h5"/><circle cx="9" cy="7" r="2.7"/><circle cx="15" cy="17" r="2.7"/></symbol>
 </defs></svg>
-<header><div class="logo"><svg viewBox="0 0 32 32"><path d="m4 18 8-11h16l-4 5h-9L7 22zm24-4-8 11H4l4-5h9l8-10z"/></svg>轻拨 <small>1.2</small></div>
+<header><div class="logo"><svg viewBox="0 0 32 32"><path d="m4 18 8-11h16l-4 5h-9L7 22zm24-4-8 11H4l4-5h9l8-10z"/></svg>轻拨 <small>1.2.3</small></div>
 <nav><button id="showDemo" aria-pressed="true">蓝环体验</button><button id="showUi" aria-pressed="false">手机界面</button></nav>
 <button id="help" class="headerBtn" aria-label="使用指南"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9c.3-3.6 5.5-3.2 5.4 0 0 2.1-2.7 2.4-2.7 4.4M12 17h.01"/></svg>使用指南</button></header>
 <main>
@@ -116,7 +116,7 @@ footer{justify-content:center;text-align:center;padding:12px 0;min-height:50px}f
 <dialog id="guide"><div class="head"><h2>使用指南</h2><button class="dismiss" aria-label="关闭">×</button></div>
 <h3>两部手机，一块手表</h3><p>全安卓手表安装全安卓版，Wear OS 手表安装 Wear OS 版。两台手机安装同一款手机端，各自选择应用并授权无障碍手势。</p>
 <h3>连接与切换</h3><p>手机 1 使用当前系统配对。另一台手机点「手机 2 连接」发出邀请，手表选择四位编号，核对六位数字并在两端确认。轻点表盘左上角切换手机，切换时自动停止计时。</p>
-<h3>蓝环操作</h3><p>上下滑动或点上下方。视频左右滑切页面，中间轻点暂停或继续。手表首次双击只询问是否开启，下次双击才会触发。阅读时左滑、上滑或点中央翻下一页。</p>
+<h3>蓝环操作</h3><p>视频模式点左侧让手机右滑，点右侧让手机左滑，直接滑动仍与手机同向。轻点中心暂停或继续，首次双击只询问是否开启。阅读时点左侧或右滑回上一页，点右侧、点中心、左滑或上滑翻下一页。</p>
 <h3>长按打开控制面板</h3><p>加减键调节视频音量，中间箭头让手机返回。点左侧小蓝环回到触控界面，或点右侧齿轮进入设置。</p></dialog>
 <dialog id="options"><div class="head"><h2>模式与间隔</h2><button class="dismiss" aria-label="关闭">×</button></div><div class="row"><button id="chooseVideo" class="outline">刷视频</button><button id="chooseBook" class="outline">读小说</button></div><output id="speedText">12 秒</output><input id="speed" min="3" max="120" step="1" value="12" type="range" aria-label="自动切换间隔"><p>各手机和模式独立记忆。真实使用时，请保持目标应用处于前台并让手机保持解锁。</p><button class="mainBtn" id="save">完成</button></dialog>
 <dialog id="likeDialog"><div class="head"><h2>开启双击练习？</h2><button class="dismiss" aria-label="关闭">×</button></div><p>这次不会点赞。开启后再双击，模拟手机会出现爱心，不会访问真实账号。</p><button class="mainBtn" id="enableLike">开启模拟双击</button></dialog>
@@ -158,7 +158,7 @@ function paintWatch(){
   $('#cd').hidden=!auto;$('#cd').textContent=auto?auto.left+'s':'';
   active($('#normal'),!quick);active($('#panelBtn'),quick);
   $('#sub').textContent=quick?'上下调视频音量，中间返回，左侧回蓝环，右侧切换设置。':
-      current().mode?'上滑、左滑或点中心翻下一页，反方向翻回。':'上下换视频，左右切页面。轻点中心暂停，长按调音量。';
+      current().mode?'点左侧或右滑回上一页，点右侧或左滑翻下一页。':'点左侧让手机右滑，点右侧让手机左滑。直接滑动仍同向。';
 }
 function interrupt(){clearTimeout(tap);tap=0;clearTimeout(hold);
   if(auto){clearInterval(auto.id);auto=null;paintWatch()}}
@@ -240,7 +240,7 @@ face.onpointerup=e=>{
   }
   if(d.moved||performance.now()-d.t>560)return;
   if(Math.abs(d.py)>.17){next(Math.sign(d.py));return}
-  if(Math.abs(d.px-.5)>.215){side(Math.sign(d.px-.5));return}
+  if(Math.abs(d.px-.5)>.215){side(Math.sign(.5-d.px));return}
   if(current().mode){middle();return}
   if(d.second){like();return}
   tapPos={x:e.clientX,y:e.clientY};tap=setTimeout(()=>{tap=0;middle()},265)

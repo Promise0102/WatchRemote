@@ -2,7 +2,11 @@ package cn.qingbo.remote;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 final class Profile {
     static final String VIDEO_PACKAGE = "com.ss.android.ugc.aweme";
@@ -19,10 +23,24 @@ final class Profile {
     boolean follow() { return prefs.getBoolean("follow", true); }
     String target(int mode) { return prefs.getString(key(mode, "app"), mode == Wire.BOOK ? BOOK_PACKAGE : VIDEO_PACKAGE); }
     String label(int mode) { return prefs.getString(key(mode, "name"), mode == Wire.BOOK ? "番茄小说" : "抖音"); }
+    // Old installations store just one target per mode. Read it until the first explicit save.
+    Set<String> targets(int mode) {
+        Set<String> saved=prefs.getStringSet(key(mode,"targets"),null);
+        if(saved!=null)return Collections.unmodifiableSet(saved);
+        String single=target(mode);
+        return single.isEmpty()?Collections.emptySet():Collections.singleton(single);
+    }
+    String targetName(int mode,String pkg){
+        return pkg.equals(target(mode))?label(mode):prefs.getString(key(mode,"label."+pkg),pkg);
+    }
+    String selectedLabel(int mode){
+        int count=targets(mode).size();
+        return count==0?"未选择":count==1?label(mode):count+" 个已选";
+    }
     int active(String pkg) {
         if (pkg == null || pkg.isEmpty()) return Wire.NONE;
-        if (pkg.equals(target(Wire.VIDEO))) return Wire.VIDEO;
-        if (pkg.equals(target(Wire.BOOK))) return Wire.BOOK;
+        if (targets(Wire.VIDEO).contains(pkg)) return Wire.VIDEO;
+        if (targets(Wire.BOOK).contains(pkg)) return Wire.BOOK;
         return Wire.NONE;
     }
     int interval(int mode) {
@@ -48,8 +66,24 @@ final class Profile {
                 .putInt(key(mode, "margin"), m.margin).putBoolean(key(mode, "reverse"), m.reversed).apply();
     }
     void setTarget(int mode, String pkg, String label) {
-        if (pkg.equals(target(1-mode)) || pkg.isEmpty()) return;
-        prefs.edit().putString(key(mode, "app"),pkg).putString(key(mode, "name"),label).apply();
+        setTargets(mode,Collections.singletonMap(pkg,label));
+    }
+    boolean setTargets(int mode,Map<String,String> choices){
+        if(mode!=Wire.VIDEO&&mode!=Wire.BOOK)return false;
+        Set<String> other=targets(1-mode);
+        for(String pkg:choices.keySet()){
+            if(pkg==null||pkg.isEmpty()||other.contains(pkg)||choices.get(pkg)==null)return false;
+        }
+        String primary=target(mode);
+        if(!choices.containsKey(primary))primary=choices.isEmpty()?"":choices.keySet().iterator().next();
+        SharedPreferences.Editor edit=prefs.edit();
+        for(String old:targets(mode))edit.remove(key(mode,"label."+old));
+        for(Map.Entry<String,String> entry:choices.entrySet())
+            if(!primary.equals(entry.getKey()))edit.putString(key(mode,"label."+entry.getKey()),entry.getValue());
+        edit.putStringSet(key(mode,"targets"),new HashSet<>(choices.keySet()))
+                .putString(key(mode,"app"),primary)
+                .putString(key(mode,"name"),primary.isEmpty()?"未选择":choices.get(primary)).apply();
+        return true;
     }
     String method(int mode) {
         Motion m = motion(mode);

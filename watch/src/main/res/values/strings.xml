@@ -1,0 +1,4 @@
+<resources>
+    <string name="crown_trial_next">下一步 · %1$d 次</string>
+    <string name="crown_trial_previous">上一步 · %1$d 次</string>
+</resources>

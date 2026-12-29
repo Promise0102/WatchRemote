@@ -1,5 +1,6 @@
 plugins { id 'com.android.application' }
 apply from: rootProject.file('app.gradle')
+android.buildFeatures.buildConfig = true
 
 // Exercise the unmodified wrist state machine against the phone engine on the JVM.
 // Nothing from this directory is packaged into the phone application.

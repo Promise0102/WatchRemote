@@ -1,21 +1,27 @@
 <p align="center">
-  <img src="docs/images/cover.png" width="100%" alt="WatchRemote 轻拨 v1.2.0 · 在手表上滑动切视频、轻点翻页，切换控制两部安卓手机">
+  <img src="docs/images/cover.png" width="100%" alt="WatchRemote 轻拨 v1.2.3 · 在手表上滑动切视频、轻点翻页，切换控制两部安卓手机">
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Promise0102/WatchRemote/releases/download/v1.2.0/WatchRemote-Android-v1.2.0.zip">下载全安卓双端包</a></strong>
-  &nbsp; · &nbsp; <a href="https://github.com/Promise0102/WatchRemote/releases/tag/v1.2.0">全部安装包</a>
+  <strong><a href="https://github.com/Promise0102/WatchRemote/releases/download/v1.2.3/WatchRemote-Android-v1.2.3.zip">下载全安卓双端包 · v1.2.3</a></strong>
+  &nbsp; · &nbsp; <a href="https://github.com/Promise0102/WatchRemote/releases/tag/v1.2.3">全部安装包</a>
   &nbsp; · &nbsp; <a href="安装说明.md">安装指南</a>
   &nbsp; · &nbsp; <a href="docs/开发指南.md">从源码构建</a>
 </p>
 
-**轻拨**把手表变成手机的触控板。刷抖音时，上滑换一条，轻点暂停。读小说时，点一下就翻页。想换到另一部手机，点表盘左上角的手机编号就行，原来的系统配对可以保留。
+**轻拨**把手表变成手机的触控板。刷抖音时，上滑换一条，轻点暂停。读小说时，轻点蓝环即可翻页。想换到另一部手机，点表盘左上角的手机编号就行，原来的系统配对可以保留。
+
+## v1.2.3 · 蓝环左右按钮互换
+
+**点按左右两侧的动作互换，直接滑动的方向不变。** 看小说时，点左侧回上一页，点右侧翻下一页。看视频时，点左侧让手机右滑，点右侧让手机左滑。控制面板仍是左侧返回蓝环、右侧打开设置。
 
 ## 下载安装
 
-手机和手表都需要 **Android 8.0 或更高版本**。两部手机装同一个手机端，手表按系统选一个版本。
+手机和手表都需要 **Android 8.0 或更高版本**。两部手机安装同一个手机端，手表按系统选一个版本。
 
-| 设备 | 签名 APK | 连接手机 1 |
+轻拨 v1.2.0 至 v1.2.2 可直接覆盖安装，无需重新配对。**手机端已是 v1.2.2 时，只需升级手表端**。更早版本的手机建议同步升级，以使用多应用识别。
+
+| 设备 | v1.2.3 签名 APK | 连接手机 1 |
 | :--- | :--- | :--- |
 | 安卓手机 | [下载手机端][phone] | 选择手表类型并开启接收 |
 | 可安装 APK 的全安卓手表 | [下载全安卓手表端][classic] | 经典蓝牙，无需 Google Play 服务 |
@@ -36,12 +42,43 @@
 | :--- | :--- | :--- |
 | 向上滑，或点环下方 | 下一条 | 下一页 |
 | 向下滑，或点环上方 | 上一条 | 上一页 |
-| 左滑 / 右滑 | 手机同向滑动 | 下一页 / 上一页 |
+| 点左侧 | 手机右滑 | 上一页 |
+| 点右侧 | 手机左滑 | 下一页 |
+| 向左滑动 | 手机左滑 | 下一页 |
+| 向右滑动 | 手机右滑 | 上一页 |
 | 轻点中心 | 暂停或继续 | 下一页 |
 | 长按中心 | 打开音量和返回面板 | 打开音量和返回面板 |
 | 点底部「自动」 | 定时切换，默认 12 秒 | 定时翻页，默认 25 秒 |
 
 长按「自动」可选间隔，在手机上能按秒微调到 **3–120 秒**。切换手机、断线或离开蓝环时，自动操作会停止。双击默认关闭，开启后也只对抖音、抖音极速版和本地练习页生效。
+
+## 多应用识别
+
+在手机的 **「刷视频 → 目标应用」** 勾选红果免费短剧、抖音、快手等应用。在 **「读小说 → 目标应用」** 搜索「阅读」或 Legado，勾选使用的版本。每类可多选，点「保存选择」并确认。开启「设置 → 跟随前台应用」后，手表会在状态同步时切换模式。
+
+<p align="center">
+  <img src="preview/phone-select-video.png" width="39%" alt="视频多选示例，红果和抖音可以同时勾选">
+  &nbsp;&nbsp;
+  <img src="preview/phone-select-book.png" width="39%" alt="阅读多选示例，同名版本单独选择">
+</p>
+
+上述画面由测试环境提供示例应用列表。识别推荐仅用于排序和搜索。每台手机只控制自己勾选的应用，切换前台应用时会停止自动操作。具体点按或滑动效果由播放页、阅读器的设置决定。
+
+## 表冠与滑动返回
+
+手表进入 **「… → 转腕与表冠 → 表冠灵敏度」**，选低、中、高三档，直接在本页试转。进度条显示旋转量，计数只在手表上变化。默认中档已调低灵敏度，若仍容易连跳，换到低档试试。
+
+<p align="center">
+  <img src="docs/images/android8-motion.png" width="30%" alt="转腕与表冠入口">
+  &nbsp;
+  <img src="docs/images/android8-crown-default.png" width="30%" alt="表冠灵敏度默认中档">
+  &nbsp;
+  <img src="docs/images/android8-crown-low.png" width="30%" alt="低档试转，记录一次触发">
+</p>
+
+- 设置里左滑或右滑都返回上一级。上下滑动仍滚动列表，蓝环主页左右滑仍遥控手机。
+- 从控制面板的齿轮进入设置时，横滑先回控制面板，再横滑收起。中央箭头仍让手机返回。
+- 手机版「设置」列表支持横滑回首页。手势校准的滑块不受影响。
 
 ## 保留原配对，再连一部手机
 
@@ -69,18 +106,18 @@
 
 ## 开发与验证
 
-手机和两种手表构建共通过 **130 项测试**，三种构建的 Android Lint 均无报错或警告。已在 Android 8.0 模拟器上安装并启动手机端和全安卓手表端。**实体手表与双手机的无线联测仍待完成**，表冠、侧键和第三方应用的实际响应取决于设备与系统。
+手机和两种手表构建共通过 **187 项测试**，三种构建的 Android Lint 均无报错或警告。本次的左右按钮、滑动方向和无障碍点击已在两种手表构建中验证。**实体手表与双手机的无线联测仍待完成**，表冠、侧键和第三方应用的实际响应取决于设备与系统。
 
-- [验证记录与模拟器截图](验证记录.md) · [安装包 SHA-256][sums] · [签名证书指纹][cert]
+- [v1.2.3 更新日志](docs/更新日志-v1.2.3.txt) · [验证记录与模拟器截图](验证记录.md) · [v1.2.3 安装包 SHA-256][sums] · [签名证书指纹][cert]
 - [工程结构与构建步骤](docs/开发指南.md) · [旧版源码][legacy] · [MIT 许可](LICENSE) · [第三方许可](第三方许可.txt)
-- 想先试试手感？下载 [v1.2.0 源码](https://github.com/Promise0102/WatchRemote/archive/refs/tags/v1.2.0.zip) 并解压，用浏览器打开 `preview/index.html`，即可在本地模拟滑动、翻页和切换手机。
+- 想先试试手感？下载 [v1.2.3 源码](https://github.com/Promise0102/WatchRemote/archive/refs/tags/v1.2.3.zip) 并解压，用浏览器打开 `preview/index.html`，即可在本地模拟滑动、翻页和切换手机。
 
-[phone]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.0/WatchRemote-phone-v1.2.0.apk
-[classic]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.0/WatchRemote-watch-android-v1.2.0.apk
-[wear]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.0/WatchRemote-watch-wearos-v1.2.0.apk
-[android]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.0/WatchRemote-Android-v1.2.0.zip
-[all]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.0/WatchRemote-all-v1.2.0.zip
-[sums]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.0/SHA256SUMS.txt
-[cert]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.0/CERTIFICATE-SHA256.txt
+[phone]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.3/WatchRemote-phone-v1.2.3.apk
+[classic]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.3/WatchRemote-watch-android-v1.2.3.apk
+[wear]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.3/WatchRemote-watch-wearos-v1.2.3.apk
+[android]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.3/WatchRemote-Android-v1.2.3.zip
+[all]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.3/WatchRemote-all-v1.2.3.zip
+[sums]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.3/SHA256SUMS.txt
+[cert]: https://github.com/Promise0102/WatchRemote/releases/download/v1.2.3/CERTIFICATE-SHA256.txt
 [old]: https://github.com/Promise0102/WatchRemote/releases/tag/v0.2.0
 [legacy]: https://github.com/Promise0102/WatchRemote/tree/v0.2.0

@@ -134,7 +134,8 @@ public final class PhoneActivity extends Activity {
         host.removeAllViews();host.setBackgroundColor(style.bg);preview=null;
         shell=u.col();
         host.addView(shell,new FrameLayout.LayoutParams(MATCH,MATCH));
-        scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);
+        scroll=page==PREFERENCES?new SwipeBackScrollView(this,()->navigate(HOME)):new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         u.add(shell,scroll,MATCH,0,1,0,0,0,0);
         body=u.col();int side=Math.max(style.gutter,(style.width-(wide()?990:520))/2);
@@ -187,7 +188,7 @@ public final class PhoneActivity extends Activity {
         u.fill(rhs,caption);u.gap(rhs,4);
         style.segment(rhs,style.mode,this::switchMode);u.gap(rhs,15);
         LinearLayout box=style.card(rhs);
-        style.row(box,Symbol.CONTROL,"目标应用",prefs.label(style.mode),dialogs::apps);
+        style.row(box,Symbol.CONTROL,"目标应用",prefs.selectedLabel(style.mode),dialogs::apps);
         style.divider(box,53);
         LinearLayout motion=style.row(box,style.mode==Wire.BOOK?Symbol.SWIPE:Symbol.GESTURE,
                 style.mode==Wire.BOOK?"翻页手势":"切换手势",prefs.method(style.mode),()->navigate(GESTURES));
@@ -195,14 +196,19 @@ public final class PhoneActivity extends Activity {
         style.divider(box,53);
         style.row(box,Symbol.TIMER,"自动间隔",prefs.interval(style.mode)+" 秒",dialogs::interval);
         u.gap(rhs,style.height>780?28:18);
-        Intent launch=getPackageManager().getLaunchIntentForPackage(prefs.target(style.mode));
+        int selected=prefs.targets(style.mode).size();
+        if(selected>1){
+            u.fill(rhs,style.button(style.mode==Wire.BOOK?"打开阅读应用":"打开视频应用",0,true,dialogs::launchSelected));
+            return;
+        }
+        Intent launch=selected==0?null:getPackageManager().getLaunchIntentForPackage(prefs.target(style.mode));
         if(launch!=null) {
             u.fill(rhs,style.button("打开"+prefs.label(style.mode),0,true,()->{
                 try{startActivity(launch);}catch(RuntimeException ex){toast("暂时无法打开，请检查所选应用");}
             }));
         }else{
             u.fill(rhs,style.button(style.mode==Wire.BOOK?"选择阅读应用":"选择视频应用",0,true,dialogs::apps));
-            TextView hint=u.text("未检测到"+prefs.label(style.mode)+"，请选择已安装的应用",12.6f,style.sub,NORMAL);
+            TextView hint=u.text(selected==0?"可多选应用，切换时自动识别前台":"未检测到"+prefs.label(style.mode)+"，请选择已安装的应用",12.6f,style.sub,NORMAL);
             hint.setGravity(Gravity.CENTER);u.add(rhs,hint,MATCH,WRAP,0,7,10,7,0);
         }
     }
@@ -315,7 +321,7 @@ public final class PhoneActivity extends Activity {
         u.fill(group,metrics);style.divider(group,17);
         style.row(group,Symbol.SHIELD,"隐私与记录","",dialogs::privacy);
         u.gap(body,15);
-        TextView version=u.single("轻拨   1.2.0",12.6f,style.soft,MEDIUM);version.setGravity(Gravity.CENTER);
+        TextView version=u.single("轻拨   "+BuildConfig.VERSION_NAME,12.6f,style.soft,MEDIUM);version.setGravity(Gravity.CENTER);
         u.fill(body,version);
     }
 }

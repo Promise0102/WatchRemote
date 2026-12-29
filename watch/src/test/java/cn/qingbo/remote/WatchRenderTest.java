@@ -55,7 +55,7 @@ public class WatchRenderTest {
         try(ActivityController<WatchActivity> ac=Robolectric.buildActivity(WatchActivity.class).setup()){
             WatchActivity a=ac.get();assertFalse(a.roundScreen());
             ViewGroup host=(ViewGroup)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
-            for(int page:new int[]{0,1,2,4,5,6,9,10,11}){
+            for(int page:new int[]{0,1,2,4,5,6,9,10,11,WatchActivity.CROWN}){
                 a.showPage(page);
                 host.measure(View.MeasureSpec.makeMeasureSpec(378,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(496,View.MeasureSpec.EXACTLY));
                 host.layout(0,0,378,496);

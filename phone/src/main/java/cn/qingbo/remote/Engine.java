@@ -34,15 +34,17 @@ final class Engine {
         return source.startsWith("wear:") && source.length()>5;
     }
     private long lastVolume,lastPlayTap;
+    private String armedPackage="";
     Runnable listener;
     String issue = "";
     Engine(HandsetApplication c) { audio=c.getSystemService(AudioManager.class); profile = new Profile(c); }
     static long now() { return SystemClock.elapsedRealtime(); }
     void changed() { if (listener != null) listener.run(); }
     boolean online() { return (visiting() || (visitor==null && profile.enabled())) && session.connected(now()); }
-    void disarm() { session.disarm(); }
+    void disarm() { session.disarm();armedPackage=""; }
+    boolean armedFor(String pkg){return !armedPackage.isEmpty()&&armedPackage.equals(pkg);}
     int armedMode() { return session.armed(now()) ? session.armedMode() : Wire.NONE; }
-    void reset() { session.reset(); issue = ""; changed(); }
+    void reset() { session.reset();armedPackage="";issue = ""; changed(); }
     void disconnected(String peer) {
         main.post(() -> { if (session.valid(peer, now())) reset(); });
     }
@@ -72,7 +74,8 @@ final class Engine {
         GestureService service = GestureService.instance;
         GestureService.Target target = service == null ? new GestureService.Target(Wire.Status.ACCESS) : service.inspect(profile);
         int active = target.mode;
-        if (active != session.armedMode()) disarm();
+        // Timer ownership includes the exact foreground app, even within the same mode.
+        if (active != session.armedMode() || !armedFor(target.pkg)) disarm();
         if (req.op == Wire.Op.STOP) {
             disarm();
             reply(req, Wire.Status.OK, active, ticket, 0, send);
@@ -88,6 +91,7 @@ final class Engine {
             reply(req, target.status == Wire.Status.OK ? Wire.Status.WRONG : target.status, active, ticket, 0, send);
         } else if (req.op == Wire.Op.ARM) {
             session.arm(active, profile.rest(), profile.interval(active), time);
+            armedPackage=target.pkg;
             reply(req, Wire.Status.OK, active, ticket, 0, send);
         } else if (req.op == Wire.Op.STEP && !session.canStep(active, time)) {
             disarm();
@@ -101,8 +105,8 @@ final class Engine {
                 reply(req, Wire.Status.BAD, active, ticket, 0, send);
                 return;
             }
-            if(req.op==Wire.Op.DOUBLE_TAP && !target.practice && !Profile.VIDEO_PACKAGE.equals(profile.target(active))
-                    && !"com.ss.android.ugc.aweme.lite".equals(profile.target(active))){
+            if(req.op==Wire.Op.DOUBLE_TAP && !target.practice && !Profile.VIDEO_PACKAGE.equals(target.pkg)
+                    && !AppCatalog.DOUYIN_LITE.equals(target.pkg)){
                 reply(req,Wire.Status.ONLY_DOUYIN,active,ticket,0,send);return;
             }
             // A second tap in quick succession can be interpreted as a like in a video feed.

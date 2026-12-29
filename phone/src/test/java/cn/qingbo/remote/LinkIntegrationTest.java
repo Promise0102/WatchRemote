@@ -174,6 +174,65 @@ public class LinkIntegrationTest {
         engine.profile.save(1,new Motion(Motion.TAP,60,220,44,18,false));
         command(Wire.Op.NEXT);assertEquals(55,dispatched().get(1).description().getStroke(0).getDuration());complete(1,true);
     }
+    private void allowHongguoAndLegado(){
+        engine.profile.setTargets(Wire.VIDEO,java.util.Map.of(Profile.VIDEO_PACKAGE,"抖音",AppCatalog.HONGGUO,"红果短剧"));
+        engine.profile.setTargets(Wire.BOOK,java.util.Map.of(Profile.BOOK_PACKAGE,"番茄小说","io.legado.app.release","阅读"));
+    }
+    @Test public void hongguoSwitchesVerticallyAndLegadoTurnsHorizontally(){
+        allowHongguoAndLegado();
+        windows.pkg=AppCatalog.HONGGUO;start();assertEquals(Wire.VIDEO,link.mode);
+        command(Wire.Op.NEXT);float[] video=endpoints(0);
+        assertEquals(video[0],video[2],.01f);assertTrue(video[1]>video[3]);complete(0,true);
+        windows.pkg="io.legado.app.release";pass(5500);
+        assertEquals(Wire.BOOK,link.mode);
+        command(Wire.Op.NEXT);float[] book=endpoints(1);
+        assertEquals(book[1],book[3],.01f);assertTrue(book[0]>book[2]);complete(1,true);
+        windows.pkg=AppCatalog.HONGGUO;pass(5500);assertEquals(Wire.VIDEO,link.mode);
+        assertEquals("1",engine.profile.countLabel(Wire.BOOK));assertEquals("1",engine.profile.countLabel(Wire.VIDEO));
+    }
+    @Test public void selectedDouyinDoesNotGrantDoubleTapToHongguo(){
+        allowHongguoAndLegado();windows.pkg=AppCatalog.HONGGUO;start();
+        command(Wire.Op.DOUBLE_TAP);
+        assertEquals(Wire.Status.ONLY_DOUYIN,link.status);assertTrue(dispatched().isEmpty());
+        windows.pkg=Profile.VIDEO_PACKAGE;command(Wire.Op.DOUBLE_TAP);
+        assertEquals(1,dispatched().size());assertEquals(2,dispatched().get(0).description().getStrokeCount());
+        complete(0,true);
+    }
+    @Test public void activePackageMattersWhenDouyinLiteIsNotPrimary(){
+        engine.profile.setTarget(Wire.VIDEO,AppCatalog.HONGGUO,"红果");
+        engine.profile.setTargets(Wire.VIDEO,java.util.Map.of(AppCatalog.HONGGUO,"红果",AppCatalog.DOUYIN_LITE,"抖音极速版"));
+        assertEquals(AppCatalog.HONGGUO,engine.profile.target(Wire.VIDEO));
+        windows.pkg=AppCatalog.DOUYIN_LITE;start();command(Wire.Op.DOUBLE_TAP);
+        assertEquals(1,dispatched().size());complete(0,true);
+    }
+    @Test public void automaticVideoDoesNotCarryOverToAnotherAllowedVideo(){
+        allowHongguoAndLegado();engine.profile.interval(Wire.VIDEO,3);
+        start();link.toggleAuto();ui.idle();assertTrue(link.auto());
+        windows.pkg=AppCatalog.HONGGUO;
+        // The guard in process() must also work without an accessibility event.
+        pass(4200);assertFalse(link.auto());assertTrue(dispatched().isEmpty());
+        command(Wire.Op.NEXT);assertEquals(1,dispatched().size());complete(0,true);
+    }
+    @Test public void windowChangeDisarmsEvenWhenPreviousReaderComesBack(){
+        allowHongguoAndLegado();engine.profile.interval(Wire.BOOK,3);
+        windows.pkg="io.legado.app.release";start();link.toggleAuto();ui.idle();
+        assertTrue(link.auto());assertTrue(engine.armedFor(windows.pkg));
+        AccessibilityEvent event=AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+        event.setPackageName(windows.pkg);service.onAccessibilityEvent(event);
+        assertEquals(Wire.BOOK,engine.armedMode());
+        event.setPackageName(Profile.BOOK_PACKAGE);service.onAccessibilityEvent(event);
+        assertEquals(Wire.NONE,engine.armedMode());pass(4200);
+        assertFalse(link.auto());assertTrue(dispatched().isEmpty());
+    }
+    @Test public void suggestionsAndOtherLegadoVariantsNeverGrantActionsByThemselves(){
+        windows.pkg=AppCatalog.HONGGUO;start();
+        command(Wire.Op.NEXT);assertEquals(Wire.Status.OUTSIDE,link.status);
+        allowHongguoAndLegado();
+        for(String pkg:new String[]{"io.legado.app.releaseS","io.legado.app.release.demo","com.phoenix.read.extra"}){
+            windows.pkg=pkg;command(Wire.Op.NEXT);assertEquals(Wire.Status.OUTSIDE,link.status);
+        }
+        assertTrue(dispatched().isEmpty());
+    }
     @Test public void noControlInWrongWindowOrOtherApp() {
         start();
         windows.pkg="com.android.settings";command(Wire.Op.NEXT);assertEquals(Wire.Status.OUTSIDE,link.status);
