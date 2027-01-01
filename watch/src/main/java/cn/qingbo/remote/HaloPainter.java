@@ -49,7 +49,7 @@ final class HaloPainter {
         }else if(quick){
             panel(c,cy,height);
         }else{
-            float margin=round?13.8f:height>225?20:16;
+            float margin=round?22:height>225?25:22;
             float x=round?66:29;
             pen.icon(c,Symbol.PHONE,x-5.7f,margin,round?10:13.4f,online?accent():soft());
             text(c,String.valueOf(slot),x+5.3f,margin,round?9.3f:11.2f,foreground(),Ui.BOLD);
@@ -58,7 +58,10 @@ final class HaloPainter {
                 pen.icon(c,mode==Wire.BOOK?Symbol.BOOK:Symbol.CAMERA,85,margin,13.8f,soft());
                 text(c,Ui.mode(mode),108,margin,11.7f,soft(),Ui.MEDIUM);
             }
-            pen.icon(c,Symbol.DOTS,round?135:173,margin,round?14:18,soft());
+            float menuX=round?138:165,menuY=round?23.5f:margin;
+            boolean menuDown=held==MORE;
+            dot(c,menuX,menuY,round?13.5f:18f,menuDown?Ui.BLUE:light?0xffdce9ff:0xff132745);
+            pen.icon(c,Symbol.DOTS,menuX,menuY,round?17:21,menuDown?Ui.WHITE:accent());
             int body=c.save();
             c.translate(100,cy);
             float size=round?.865f:Math.min(1f,verticalPoint(height,false)/72f);

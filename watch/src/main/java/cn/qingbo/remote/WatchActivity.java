@@ -7,12 +7,10 @@ import android.bluetooth.BluetoothDevice;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
-import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
@@ -31,9 +29,17 @@ import java.util.ArrayDeque;
 import java.util.List;
 import static cn.qingbo.remote.Ui.*;
 
-public final class WatchActivity extends Activity implements WatchLink.Display, SensorEventListener {
+public final class WatchActivity extends Activity implements WatchLink.Display, WristInput.Listener {
     static final int DIAL=0,MENU=1,CONNECT=2,DEVICES=3,SPEED=4,MOTION=5,HELP=6,
-            SCAN=7,COMPARE=8,REQUEST=9,REMOVE=10,LIKE=11,CROWN=12;
+            SCAN=7,COMPARE=8,REQUEST=9,REMOVE=10,LIKE=11,CROWN=12,TWIST_TEST=13,DISPLAY=14,GLOBAL=15;
+    private static final int LIGHT_NOTIFICATIONS=85;
+    private final Runnable lightChange=this::refreshGlobal;
+    private long resumeLinkBy;
+    private final android.os.Handler lifecycle=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable closeIdleLink=()->{
+        resumeLinkBy=0;
+        if(!this.foreground)this.link.pause();
+    };
     private static final int SCAN_REQUEST=82;
     private VisitScanner scan;
     private boolean continuePending;
@@ -53,7 +59,7 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
     private LinearLayout content;
     private TextView connectionText;
     private int page;
-    private boolean foreground, readingSensor, twist, keep, lit, menuFromPanel;
+    private boolean foreground,twist,keepThisTime,menuFromPanel;
     boolean locked;
     private final CrownInput crown=new CrownInput();
     private ProgressBar trialProgress;
@@ -67,8 +73,12 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
         ParentPage(int page,int scroll){this.page=page;this.scroll=scroll;}
     }
     private final ArrayDeque<ParentPage> history=new ArrayDeque<>();
-    private SensorManager manager;
-    private Sensor gyro;
+    private WristInput wrist;
+    private TextView sensorStatus;
+    private long lastMeter;
+    private int twistAxis,twistLevel;
+    private boolean reverseTwist;
+    private static final String[] AXES={"自动","横向 X","纵向 Y","垂直 Z"};
     private final TwistDetector detector = new TwistDetector();
     private int previousMode=-1,previousInterval=-1;
     private boolean previousAuto,previousOnline;
@@ -80,8 +90,14 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
         useWholeWatchScreen();
         u=new Ui(this); link=new WatchLink(this,this,BuildConfig.CLASSIC);prefs=link.prefs;
         crown.setLevel(prefs.getInt(CrownInput.PREF,CrownInput.NORMAL));
-        manager=getSystemService(SensorManager.class);
-        if(manager!=null) gyro=manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+        wrist=new WristInput(getSystemService(SensorManager.class),prefs.getInt("wristSensor",0),this);
+        twist=prefs.getBoolean("twistEnabled",false)&&wrist.supported();
+        reverseTwist=prefs.getBoolean("reverseTwist",false);
+        twistAxis=prefs.getInt("twistAxis",TwistDetector.AUTO);
+        if(twistAxis<0||twistAxis>=AXES.length)twistAxis=TwistDetector.AUTO;
+        twistLevel=prefs.getInt("twistLevel",TwistDetector.NORMAL);
+        if(twistLevel<0||twistLevel>TwistDetector.HIGH)twistLevel=TwistDetector.NORMAL;
+        detector.configure(twistAxis,twistLevel);
         root=new FrameLayout(this);root.setBackgroundColor(pageColor());
         dial=new DialView(this,link);
         root.setOnApplyWindowInsetsListener((v,insets) -> {
@@ -106,7 +122,10 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
     }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if(focus) useWholeWatchScreen();
+        if(focus){
+            useWholeWatchScreen();
+            if(root!=null)syncScreen();
+        }
     }
     @SuppressWarnings("deprecation")
     private void useWholeWatchScreen() {
@@ -128,7 +147,14 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
     }
     @Override protected void onResume() {
         super.onResume();
+        lifecycle.removeCallbacks(closeIdleLink);
+        if(resumeLinkBy!=0&&WatchLink.now()>=resumeLinkBy)link.pause();
+        resumeLinkBy=0;
         foreground=true;
+        GlobalLight.observe(lightChange);
+        if(page==DISPLAY||page==MENU||page==GLOBAL){
+            int y=panel.getScrollY();showPage(page);restoreScroll(y);
+        }
         if (page==DEVICES) showPage(DEVICES);
         link.resume();
         if(continuePending){continuePending=false;secondPhone();}
@@ -136,20 +162,37 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
         redraw();
     }
     @Override protected void onPause() {
+        GlobalLight.detach(lightChange);
+        PowerManager power=getSystemService(PowerManager.class);
+        // Some watch systems briefly suspend the activity when the wrist points
+        // away. Retain only an idle transport, never sensor input or queued actions.
+        boolean shortBlackout=canTwist()&&!link.working()&&!isFinishing()&&power!=null&&!power.isInteractive();
         foreground=false;stopScan();
         crown.reset();
         root.removeCallbacks(clearTrial);clearTrial.run();
-        twist=false;keep=false;locked=false;dial.updateLabels();
-        dial.closePanel();link.pause();syncHardware();super.onPause();
+        keepThisTime=false;locked=false;dial.updateLabels();
+        detector.reset();
+        dial.closePanel();
+        if(shortBlackout){
+            resumeLinkBy=WatchLink.now()+2000;
+            lifecycle.postDelayed(closeIdleLink,2000);
+        }else link.pause();
+        syncHardware();super.onPause();
     }
-    @Override protected void onDestroy() { link.pause();super.onDestroy(); }
+    @Override protected void onDestroy() {
+        GlobalLight.detach(lightChange);
+        lifecycle.removeCallbacks(closeIdleLink);
+        wrist.enable(false);root.removeCallbacks(clearTrial);
+        link.pause();super.onDestroy();
+    }
 
     @Override public void redraw() {
         syncHardware();
         boolean joined = link.online() && !previousOnline;
         if (previousSlot!=link.slot() || previousMode!=link.mode || previousAuto!=link.auto() || previousInterval!=link.interval() || previousOnline!=link.online()) {
             if(previousSlot!=link.slot()||previousMode!=link.mode||previousOnline!=link.online()){
-                dial.cancelAll();crown.reset();detector.reset();
+                dial.targetChanged();crown.reset();
+                if(page!=TWIST_TEST)detector.reset();
             }
             previousSlot=link.slot();previousMode=link.mode;previousAuto=link.auto();previousInterval=link.interval();previousOnline=link.online();
             dial.updateLabels();
@@ -174,33 +217,58 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
         }
     }
     private void syncHardware() {
+        // The phone rechecks its actual foreground window for every command. A cached
+        // OUTSIDE status may be several seconds old when the user returns to the app.
+        boolean listen=foreground&&(page==TWIST_TEST||canTwist());
+        wrist.enable(listen);
+        if(!listen)detector.reset();
+        syncScreen();
+    }
+    private boolean canTwist(){
+        return page==DIAL&&!dial.panel()&&twist&&!locked&&!link.auto()&&!link.timerPending()&&link.online();
+    }
+    private void syncScreen(){
         boolean checking=page==SCAN&&scan!=null&&scan.scanning()
                 ||page==COMPARE&&(link.waiting()||link.problem.isEmpty()&&!link.choosing());
-        boolean shouldLight=foreground && (checking||(page==DIAL && (link.auto() || keep || twist)));
-        if(shouldLight!=lit) {
-            lit=shouldLight;
-            if(lit) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
-        boolean listen=foreground && page==DIAL && !dial.panel() && twist && !locked && !link.auto() && link.online()
-                && link.status!=Wire.Status.LOCKED && link.status!=Wire.Status.ACCESS
-                && link.status!=Wire.Status.OUTSIDE && link.status!=Wire.Status.OBSCURED && gyro!=null;
-        if(listen!=readingSensor) {
-            detector.reset();
-            if(listen) readingSensor=manager.registerListener(this,gyro,SensorManager.SENSOR_DELAY_GAME);
-            else {manager.unregisterListener(this);readingSensor=false;}
+        boolean shouldLight=foreground&&(GlobalLight.active()||prefs.getBoolean("keepScreenOn",false)||keepThisTime||
+                checking||page==TWIST_TEST||(page==DIAL&&(link.auto()||wrist.running())));
+        int flag=WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        if(shouldLight!=((getWindow().getAttributes().flags&flag)!=0)){
+            if(shouldLight)getWindow().addFlags(flag);
+            else getWindow().clearFlags(flag);
         }
     }
-    @Override public void onSensorChanged(SensorEvent event) {
-        if(!readingSensor || event.values.length<3) return;
-        int axis=prefs.getBoolean("axisY",false)?1:0;
-        float cross=(float)Math.hypot(event.values[1-axis],event.values[2]);
-        int d=detector.update(event.timestamp,event.values[axis],cross);
-        if (d!=0 && !link.working() && !locked && page==DIAL && !link.auto()) {
-            step((d>0)^prefs.getBoolean("reverseTwist",false));
+    @Override public void sourceChanged(){
+        detector.reset();lastMeter=0;
+        if(sensorStatus!=null){
+            sensorStatus.setText(wrist.status());
+            trialProgress.setProgress(0);
         }
+        if(foreground&&page==DIAL&&!wrist.running())feedback(wrist.status(),true,true);
+        syncScreen();
     }
-    @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
+    @Override public void wristMotion(long nanos,float x,float y,float z){
+        if(!foreground||!wrist.running())return;
+        boolean testing=page==TWIST_TEST;
+        if(!testing&&(!canTwist()||dial.touchPending())){
+            detector.reset();return;
+        }
+        int d=detector.update(nanos,x,y,z);
+        boolean next=(d>0)^reverseTwist;
+        if(testing){
+            if(d!=0){
+                trialResult.setText(getString(next?R.string.crown_trial_next:R.string.crown_trial_previous,++trialCount));
+                trialProgress.setProgress(100);lastMeter=nanos+300_000_000L;
+                haptic(false);
+            }else if(nanos-lastMeter>=70_000_000L){
+                trialProgress.setProgress(Math.round(detector.progress()*100));lastMeter=nanos;
+            }
+            return;
+        }
+        if(d==0)return;
+        if(link.working()){feedback("等待手机响应",false,false);return;}
+        step(next);
+    }
     @SuppressWarnings("deprecation")
     private void haptic(boolean bad) {
         if (!prefs.getBoolean("haptic",true)) return;
@@ -351,7 +419,8 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
         if(page==MENU&&menuFromPanel){
             showPage(DIAL);dial.togglePanel();return;
         }
-        showPage(page==CROWN?MOTION:page==HELP||page==MOTION?MENU:DIAL);
+        if(page==GLOBAL){showPage(DISPLAY);return;}
+        showPage(page==CROWN||page==TWIST_TEST?MOTION:page==HELP||page==MOTION||page==DISPLAY?MENU:DIAL);
     }
     private void restoreScroll(int y) {
         ScrollView target=panel;
@@ -363,7 +432,8 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
     }
     void showPage(int dest) {
         crown.reset();
-        root.removeCallbacks(clearTrial);trialProgress=null;trialResult=null;
+        root.removeCallbacks(clearTrial);trialProgress=null;trialResult=null;sensorStatus=null;
+        if(dest!=page){wrist.enable(false);detector.reset();}
         if(dest==DIAL){history.clear();menuFromPanel=false;}
         if(page==DIAL&&dest==MENU)menuFromPanel=dial.panel();
         if(dest!=SCAN)stopScan();
@@ -393,6 +463,9 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
             case SPEED:speed();break;
             case MOTION:motion();break;
             case CROWN:crownSettings();break;
+            case TWIST_TEST:twistTest();break;
+            case DISPLAY:displaySettings();break;
+            case GLOBAL:globalSettings();break;
             case HELP:help();break;
             case REQUEST:permissionPage();break;
             case SCAN:invitations();break;
@@ -430,9 +503,12 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
             prefs.edit().putBoolean("light",!light()).apply();
             Ui.edge(getWindow(),light());useWholeWatchScreen();showPage(DIAL);haptic(false);
         });
+        item(Symbol.HAND,"转腕与表冠",twist,() -> openChild(MOTION));
+        boolean always=prefs.getBoolean("keepScreenOn",false);
+        item(Symbol.SUN,"屏幕常亮 · "+(GlobalLight.active()?"全局":always?"前台":keepThisTime?"本次":"自动"),
+                GlobalLight.active()||always||keepThisTime,()->openChild(DISPLAY));
         item(Symbol.TOUCH,prefs.getBoolean("like",false)?"双击点赞 · 开":"双击点赞 · 关",false,()->openChild(LIKE));
         item(Symbol.TIMER,"自动间隔  "+link.interval()+"s",false,() -> openChild(SPEED));
-        item(Symbol.HAND,"转腕与表冠",twist,() -> openChild(MOTION));
         int shape=prefs.getInt("shape",0);
         item(Symbol.WATCH,"屏幕 · "+new String[]{"自动","圆屏","方屏"}[shape],false,() -> {
             int next=(shape+1)%3;
@@ -441,7 +517,6 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
             feedback(new String[]{"跟随系统","圆屏布局","方屏布局"}[next],false,true);
         });
         item(Symbol.LOCK,"防误触",false,() -> {locked=true;showPage(DIAL);haptic(false);});
-        item(Symbol.SUN,keep?"关闭常亮":"本次常亮",keep,() -> {keep=!keep;showPage(DIAL);feedback(keep?"已开启常亮":"已关闭常亮",false,true);});
         item(Symbol.HAPTIC,prefs.getBoolean("haptic",true)?"振动已开":"振动已关",false,() -> toggle("haptic",true,MENU));
         item(Symbol.HELP,"操作指南",false,() -> openChild(HELP));
         note("左滑或右滑返回上一级");
@@ -450,6 +525,65 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
         int scroll=panel==null?0:panel.getScrollY();
         prefs.edit().putBoolean(key,!prefs.getBoolean(key,def)).apply();
         showPage(dest);restoreScroll(scroll);haptic(false);
+    }
+    private void displaySettings(){
+        title("屏幕常亮");
+        boolean global=GlobalLight.active();
+        boolean always=!global&&prefs.getBoolean("keepScreenOn",false);
+        boolean automatic=!global&&!always&&!keepThisTime;
+        item(Symbol.SUN,global?"全局常亮 · 已开":"全局常亮",global,()->openChild(GLOBAL));
+        item(automatic?Symbol.CHECK:Symbol.CLOCK,"自动",automatic,()->setDisplay(false,false));
+        item(keepThisTime&&!global?Symbol.CHECK:Symbol.TIMER,"仅本次常亮",keepThisTime&&!global,()->setDisplay(false,true));
+        item(always?Symbol.CHECK:Symbol.SUN,"前台常亮",always,()->setDisplay(true,false));
+        item(Symbol.TUNE,"系统显示设置",false,this::openDisplaySettings);
+        note("前台常亮会保存。离开轻拨后关闭，打开时恢复。");
+        note("自动模式仅在转腕工作、试转、自动切换或连接核对时亮屏。长时间常亮更耗电。");
+    }
+    private void setDisplay(boolean always,boolean once){
+        prefs.edit().putBoolean("keepScreenOn",always).apply();
+        keepThisTime=once;
+        if(GlobalLight.active()||GlobalLight.starting())GlobalLight.stop(this);
+        else showPage(DISPLAY);
+        haptic(false);
+    }
+    private void refreshGlobal(){
+        if(!foreground)return;
+        syncScreen();
+        if(page==GLOBAL||page==DISPLAY||page==MENU){
+            int y=panel.getScrollY();
+            showPage(page);
+            if(page!=GLOBAL)restoreScroll(y);
+        }else if(page==DIAL&&!GlobalLight.error().isEmpty())feedback("全局常亮启动失败",true,true);
+    }
+    private void openDisplaySettings(){
+        openSystem(new Intent(Settings.ACTION_DISPLAY_SETTINGS));
+    }
+    private void globalSettings(){
+        title("全局常亮");
+        if(GlobalLight.starting())note("正在开启…");
+        else if(GlobalLight.active()){
+            int minutes=GlobalLight.minutes();
+            note((GlobalLight.holding()?"已开启 · ":"待亮屏 · ")+(minutes==0?"直到关闭":minutes+" 分钟"));
+            item(Symbol.STOP,"结束全局常亮",true,()->GlobalLight.stop(this));
+            note("结束后恢复原亮屏模式。");
+        }else if(!GlobalLight.error().isEmpty())note(GlobalLight.error());
+        else note("跨应用请求亮屏，更耗电。");
+        if(!GlobalLight.starting()){
+            for(int minutes:new int[]{15,30,60,0}){
+                String label=minutes==0?"直到手动关闭":minutes+" 分钟";
+                item(GlobalLight.minutes()==minutes?Symbol.CHECK:Symbol.TIMER,label,false,()->
+                        GlobalLight.start(this,minutes));
+            }
+        }
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                !=android.content.pm.PackageManager.PERMISSION_GRANTED){
+            item(Symbol.HAND,"允许常亮通知",false,()->requestPermissions(
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},LIGHT_NOTIFICATIONS));
+            note("允许通知后可从通知栏结束常亮。");
+        }
+        note("系统落腕息屏仍可能生效。试试小幅转腕，或在系统里开启第三方应用常亮。");
+        item(Symbol.TUNE,"系统显示设置",false,this::openDisplaySettings);
+        note("不会强制唤醒黑屏或锁屏。屏幕恢复后，在剩余时间内继续常亮。");
     }
     private void connections() {
         title("手机连接");
@@ -588,6 +722,7 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
     }
     @Override public void onRequestPermissionsResult(int rc,String[] perms,int[] results) {
         super.onRequestPermissionsResult(rc,perms,results);
+        if(rc==LIGHT_NOTIFICATIONS&&page==GLOBAL){if(foreground)refreshGlobal();return;}
         if(rc==BT_REQUEST) showPage(DEVICES);
         if(rc==SCAN_REQUEST){
             prefs.edit().putBoolean("scanAsked",true).apply();
@@ -630,52 +765,108 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
     }
     private void motion() {
         title("转腕与表冠");
+        if(wrist.supported()){
+            item(Symbol.HAND,twist?"转腕遥控 · 开":"转腕遥控 · 关",twist,()->{
+                twist=!twist;
+                prefs.edit().putBoolean("twistEnabled",twist).apply();
+                showPage(DIAL);
+                if(!twist)feedback("已关闭转腕",false,true);
+                else if(!link.online())feedback("转腕已开，请连接手机",false,true);
+                else if(wrist.running())feedback("转腕已开，转动后回正",false,true);
+            });
+        }
+        item(Symbol.TUNE,"转腕测试与调节",false,()->openChild(TWIST_TEST));
+        if(wrist.supported()){
+            item(Symbol.FLIP,reverseTwist?"转腕方向 · 反向":"转腕方向 · 正向",false,()->{
+                reverseTwist=!reverseTwist;
+                prefs.edit().putBoolean("reverseTwist",reverseTwist).apply();
+                showPage(MOTION);haptic(false);
+            });
+        }
         item(Symbol.CROWN,"表冠灵敏度 · "+CrownInput.label(crown.level()),false,()->openChild(CROWN));
         item(Symbol.FLIP,prefs.getBoolean("reverseKnob",false)?"表冠反向":"表冠正向",false,() -> toggle("reverseKnob",false,MOTION));
         item(Symbol.MUSIC,prefs.getBoolean("knobVolume",false)?"视频调音量":"视频切换",false,() -> toggle("knobVolume",false,MOTION));
         note("仅支持能向应用发送旋转事件的表冠或表圈。");
-        if(gyro!=null) {
-            item(Symbol.HAND,twist?"关闭转腕":"本次开启转腕",twist,() -> {
-                twist=!twist;showPage(DIAL);feedback(twist?"转腕已开启":"转腕已关闭",false,true);
-            });
-            note("手腕静止片刻，快速转约 30° 再回正。反向转动可回退。开启后表盘保持常亮，离开应用后关闭。");
-            item(Symbol.FLIP,prefs.getBoolean("reverseTwist",false)?"转腕反向":"转腕正向",false,() -> toggle("reverseTwist",false,MOTION));
-            item(Symbol.TUNE,prefs.getBoolean("axisY",false)?"转轴 · 纵向":"转轴 · 横向",false,() -> toggle("axisY",false,MOTION));
-        } else note("未检测到陀螺仪，可以使用触屏或表冠。");
+        note("转腕开关会记住。连接手机、回到蓝环后生效。防误触、控制面板和自动切换期间暂停。");
+    }
+    private void twistTest(){
+        title("转腕测试");
+        if(!wrist.supported()){
+            note("系统未提供可用的运动传感器。请检查手表是否处于省电模式，或使用触屏和表冠。");
+            item(Symbol.BACK,"返回转腕设置",false,this::backPage);
+            return;
+        }
+        trialCount=0;lastMeter=0;
+        trialResult=u.text("转动后回正",16,blue(),BOLD);
+        trialResult.setGravity(Gravity.CENTER);
+        trialResult.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        u.fill(content,trialResult);
+        trialProgress=meter();
+        sensorStatus=note(wrist.status());
+        note(twistLevel==TwistDetector.HIGH?"轻转 12–15° 再回正。\n这里只计数。":
+                "转约 25–30° 再回正。\n这里只计数。");
+        levels(twistLevel,"转腕灵敏度",level->{
+            twistLevel=level;
+            prefs.edit().putInt("twistLevel",level).apply();
+            resetTrial();
+        });
+        note("转腕黑屏可选高档轻转");
+        item(Symbol.TUNE,"转轴 · "+AXES[twistAxis],false,()->{
+            twistAxis=(twistAxis+1)%AXES.length;
+            prefs.edit().putInt("twistAxis",twistAxis).apply();
+            resetTrial();
+        });
+        item(Symbol.REFRESH,wrist.hasAlternatives()?"切换传感器":"重试传感器",false,()->{
+            wrist.changeSource();
+            prefs.edit().putInt("wristSensor",wrist.type()).apply();
+            resetTrial();
+        });
+        note("无需连接手机。读数不动时可换传感器，方向相反请到上一级调整。");
+        item(Symbol.BACK,"返回转腕设置",false,this::backPage);
+    }
+    private void resetTrial(){
+        detector.configure(twistAxis,twistLevel);
+        showPage(TWIST_TEST);haptic(false);
     }
     private void crownSettings() {
         title("表冠灵敏度");
-        LinearLayout choices=u.row();
-        choices.setBackground(u.round(light()?0xffffffff:0xff242529,24));
-        u.pad(choices,3,3,3,3);
-        for(int i=CrownInput.LOW;i<=CrownInput.HIGH;i++){
-            final int level=i;
-            boolean active=level==crown.level();
-            TextView option=u.text(CrownInput.label(level),14,active?Ui.WHITE:ink(),BOLD);
-            option.setSelected(active);
-            option.setGravity(Gravity.CENTER);
-            option.setMinimumHeight(u.dp(40));
-            option.setBackground(u.press(active?Ui.BLUE:Color.TRANSPARENT,21));
-            u.action(option,"灵敏度"+CrownInput.label(level),()->{
-                prefs.edit().putInt(CrownInput.PREF,level).apply();
-                crown.setLevel(level);
-                showPage(CROWN);haptic(false);
-            });
-            u.add(choices,option,0,WRAP,1,0,0,0,0);
-        }
-        u.fill(content,choices);u.gap(content,9);
+        levels(crown.level(),"灵敏度",level->{
+            prefs.edit().putInt(CrownInput.PREF,level).apply();
+            crown.setLevel(level);
+            showPage(CROWN);haptic(false);
+        });
         trialCount=0;
         trialResult=u.text("试转表冠",14,blue(),BOLD);
         trialResult.setGravity(Gravity.CENTER);
         trialResult.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         u.fill(content,trialResult);
-        trialProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        trialProgress.setMax(100);
-        trialProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(blue()));
-        trialProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(light()?0xffc7d6eb:0xff353944));
-        u.add(content,trialProgress,MATCH,16,0,12,1,12,3);
+        trialProgress=meter();
         note("试转只计数，不控制手机。");
         note("太灵敏选低，太迟钝选高。自动保存，左右滑返回。");
+    }
+    private void levels(int selected,String label,java.util.function.IntConsumer choose){
+        LinearLayout choices=u.row();
+        choices.setBackground(u.round(light()?0xffffffff:0xff242529,24));
+        u.pad(choices,3,3,3,3);
+        for(int i=CrownInput.LOW;i<=CrownInput.HIGH;i++){
+            final int level=i;
+            boolean active=level==selected;
+            TextView option=u.text(CrownInput.label(level),14,active?Ui.WHITE:ink(),BOLD);
+            option.setSelected(active);
+            option.setGravity(Gravity.CENTER);
+            option.setMinimumHeight(u.dp(40));
+            option.setBackground(u.press(active?Ui.BLUE:Color.TRANSPARENT,21));
+            u.action(option,label+CrownInput.label(level),()->choose.accept(level));
+            u.add(choices,option,0,WRAP,1,0,0,0,0);
+        }
+        u.fill(content,choices);u.gap(content,9);
+    }
+    private ProgressBar meter(){
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(blue()));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(light()?0xffc7d6eb:0xff353944));
+        return u.add(content,bar,MATCH,16,0,12,1,12,3);
     }
     private void help() {
         title("蓝环触控");
@@ -687,6 +878,8 @@ public final class WatchActivity extends Activity implements WatchLink.Display, 
         note("顶部手机编号切换两部手机，点中间图标切换视频和小说。小说模式左滑或上滑翻下一页。");
         note("底部计时开关可开始或停止，长按改间隔。自动切换时手表保持亮屏，切出蓝环即停止。");
         note("点三点图标进入设置。左滑或右滑返回上一级。在「转腕与表冠」可调灵敏度并试转。");
+        note("转腕黑屏时，到「转腕测试与调节」选高档，轻转 12–15° 再回正。");
+        note("「屏幕常亮 → 全局常亮」切出应用仍请求亮屏。若落腕仍然黑屏，可检查系统显示设置。");
         note("屏幕形状和深浅色都可调整。长按屏幕解除防误触。");
     }
 }

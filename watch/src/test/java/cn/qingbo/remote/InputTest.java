@@ -196,6 +196,64 @@ public class InputTest {
         motion(MotionEvent.ACTION_DOWN,190,57);motion(MotionEvent.ACTION_UP,195,295);
         assertEquals(java.util.List.of(Wire.Op.NEXT,Wire.Op.PREVIOUS,Wire.Op.SWIPE_LEFT,Wire.Op.SWIPE_RIGHT,Wire.Op.NEXT,Wire.Op.PREVIOUS),sent);
     }
+    @Test @Config(qualifiers="zh-rCN-w189dp-h248dp-notround-xhdpi")
+    public void moreOnTallWatchOwnsTheWholeCornerAndNeverSendsPrevious(){
+        connected();layout(378,496);
+        // The old "previous" strip started at y=76, directly under the three dots.
+        for(int[] p:new int[][]{{327,38},{310,48},{312,76},{318,90},{295,102},{352,84},{258,79}}){
+            touch(p[0],p[1]);
+            assertTrue("tap "+p[0]+","+p[1]+" sent "+sent,sent.isEmpty());
+            visible("更多操作");owner.onBackPressed();layout(378,496);
+        }
+        touch(189,92);
+        assertEquals(java.util.List.of(Wire.Op.PREVIOUS),sent);
+    }
+    @Test @Config(qualifiers="zh-rCN-w189dp-h248dp-notround-xhdpi")
+    public void menuPressToleratesFingerDriftAndAConnectionChange(){
+        connected();layout(378,496);motion(MotionEvent.ACTION_DOWN,321,68);
+        motion(MotionEvent.ACTION_MOVE,313,87);motion(MotionEvent.ACTION_UP,307,93);
+        visible("更多操作");owner.onBackPressed();layout(378,496);
+        motion(MotionEvent.ACTION_DOWN,324,52);
+        WatchLink link=org.robolectric.util.ReflectionHelpers.getField(owner,"link");
+        org.robolectric.util.ReflectionHelpers.setField(link,"ticket",0L);owner.redraw();
+        motion(MotionEvent.ACTION_UP,320,51);
+        visible("更多操作");assertTrue(sent.isEmpty());
+    }
+    @Test public void roundMenuAllowsInwardTapAndLongPressWithoutSelectingPrevious(){
+        connected();touch(243,67);assertTrue(sent.isEmpty());visible("更多操作");
+        owner.onBackPressed();layout(360,360);
+        motion(MotionEvent.ACTION_DOWN,245,30);pass(600);motion(MotionEvent.ACTION_UP,245,30);
+        visible("更多操作");assertFalse(dial.panel());assertTrue(sent.isEmpty());
+    }
+    @Test public void settingsStillOpensWhileAnAutomaticStepIsPending(){
+        connected();
+        WatchLink link=org.robolectric.util.ReflectionHelpers.getField(owner,"link");
+        org.robolectric.util.ReflectionHelpers.setField(link,"pending",
+                Wire.request(Wire.Op.STEP,link.mode,192,2,WatchLink.now(),0));
+        touch(245,37);visible("更多操作");assertTrue(sent.isEmpty());
+    }
+    @Test @Config(qualifiers="zh-rCN-w189dp-h248dp-notround-xhdpi")
+    public void draggingOffTheMenuCancelsLocallyAndKeepsNormalRingSwipes(){
+        connected();layout(378,496);
+        motion(MotionEvent.ACTION_DOWN,310,49);motion(MotionEvent.ACTION_MOVE,310,116);
+        motion(MotionEvent.ACTION_UP,302,176);assertSame(dial,root.getChildAt(0));assertTrue(sent.isEmpty());
+        motion(MotionEvent.ACTION_DOWN,310,49);motion(MotionEvent.ACTION_CANCEL,310,51);
+        motion(MotionEvent.ACTION_UP,310,51);assertSame(dial,root.getChildAt(0));assertTrue(sent.isEmpty());
+        motion(MotionEvent.ACTION_DOWN,189,116);motion(MotionEvent.ACTION_UP,185,312);
+        assertEquals(java.util.List.of(Wire.Op.PREVIOUS),sent);
+    }
+    @Test public void settingsAndPreviousTargetsNeverOverlapOrStealCenterInputs(){
+        for(int h=200;h<=280;h++)for(boolean round:new boolean[]{true,false}){
+            int[][] zones=PadLogic.zones(h,round,false);
+            int[] menu=zones[PadLogic.MORE],previous=zones[PadLogic.PREV];
+            assertTrue(previous[2]<=menu[0]);
+            for(int x=menu[0];x<menu[2];x+=3)for(int y=menu[1];y<menu[3];y+=3)
+                assertEquals(PadLogic.MORE,PadLogic.tap(zones,x,y,false));
+            assertEquals(PadLogic.MODE,PadLogic.tap(zones,100,22,false));
+            assertEquals(PadLogic.PREV,PadLogic.tap(zones,100,h/2f-PadLogic.verticalPoint(h,round),false));
+            assertEquals(PadLogic.RIGHT,PadLogic.tap(zones,170,h/2f,false));
+        }
+    }
     private void tapSidesThenSwipeBothWays(float left,float right,float y){
         touch(left,y);touch(right,y);
         // Start each swipe on a side button. Only the drag direction should be sent.

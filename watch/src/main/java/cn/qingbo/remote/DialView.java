@@ -21,7 +21,7 @@ final class DialView extends ViewGroup {
     private int w,logicalH,offsetX,offsetY,downKey=NONE,downMode,downPhone;
     private float sx,sy,x0,y0;
     private long start,firstUp=-1,animationAt=-1;
-    private boolean cancelled,dragging,quick,firstOnline,secondDown,stoppedAtTouch;
+    private boolean cancelled,dragging,quick,firstOnline,secondDown,stoppedAtTouch,fingerDown;
     private long suppressCenterUntil;
     private final Runnable clear=()->{face.message=null;face.liked=false;invalidate();};
     private final Runnable single=this::deliverSingle;
@@ -35,6 +35,7 @@ final class DialView extends ViewGroup {
         if(cancelled||dragging||!owner.dialVisible())return;
         cancelled=true;face.held=NONE;cancelTap();resetDrag();
         if(owner.locked){owner.locked=false;updateLabels();owner.feedback("已解锁",false,true);owner.redraw();}
+        else if(downKey==MORE&&!quick)pressButton(MORE);
         else if(downKey==AUTO&&!quick)owner.showPage(WatchActivity.SPEED);
         else if((downKey==MODE||downKey==PHONE)&&!quick)owner.showPage(WatchActivity.CONNECT);
         else togglePanel();
@@ -52,7 +53,8 @@ final class DialView extends ViewGroup {
             b.setOnClickListener(v->pressButton(id));
             b.setOnLongClickListener(v->{
                 if(owner.locked)return true;
-                if(id==AUTO)owner.showPage(WatchActivity.SPEED);
+                if(id==MORE&&!quick)pressButton(MORE);
+                else if(id==AUTO)owner.showPage(WatchActivity.SPEED);
                 else if(id==MODE||id==PHONE)owner.showPage(WatchActivity.CONNECT);
                 else togglePanel();
                 return true;
@@ -63,6 +65,13 @@ final class DialView extends ViewGroup {
         updateLabels();
     }
     boolean panel(){return quick;}
+    private boolean menuTouch(){return !quick&&downKey==MORE&&!owner.locked;}
+    void targetChanged(){
+        // A local menu tap is independent of the remote phone and mode.
+        if(!fingerDown||cancelled||dragging||!menuTouch())cancelAll();
+        else cancelTap();
+    }
+    boolean touchPending(){return fingerDown||firstUp>=0;}
     void togglePanel(){
         cancelAll();quick=!quick;face.quick=quick;
         if(quick)link.stopAuto(false);
@@ -97,7 +106,7 @@ final class DialView extends ViewGroup {
         face.flash=key;animationAt=ValueAnimator.areAnimatorsEnabled()?SystemClock.uptimeMillis():-1;invalidate();
     }
     @Override protected void onDetachedFromWindow(){cancelAll();removeCallbacks(clear);face.message=null;face.liked=false;super.onDetachedFromWindow();}
-    void cancelAll(){cancelTap();removeCallbacks(hold);cancelled=true;face.held=NONE;resetDrag();}
+    void cancelAll(){cancelTap();removeCallbacks(hold);cancelled=true;fingerDown=false;face.held=NONE;resetDrag();}
     private void cancelTap(){removeCallbacks(single);firstUp=-1;secondDown=false;}
     private void resetDrag(){face.shiftX=face.shiftY=0;dragging=false;invalidate();}
     private int px(int n){return Math.round(n*w/200f);}
@@ -156,6 +165,8 @@ final class DialView extends ViewGroup {
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(boxes==null)return false;
         int what=e.getActionMasked();
+        if(what==MotionEvent.ACTION_DOWN)fingerDown=true;
+        if(what==MotionEvent.ACTION_UP||what==MotionEvent.ACTION_CANCEL)fingerDown=false;
         float x=(e.getX()-offsetX)*200/w,y=(e.getY()-offsetY)*200/w;
         if(what==MotionEvent.ACTION_DOWN){
             start=e.getEventTime();sx=x;sy=y;cancelled=false;dragging=false;
@@ -165,7 +176,7 @@ final class DialView extends ViewGroup {
             if(!owner.locked && !quick){
                 boolean alreadySent=link.timerPending();
                 stoppedAtTouch=link.interruptTimer();
-                if(alreadySent){
+                if(alreadySent&&!menuTouch()){
                     suppressCenterUntil=start+DOUBLE_MS;
                     cancelAll();owner.feedback("自动已停止",false,true);return true;
                 }
@@ -182,9 +193,11 @@ final class DialView extends ViewGroup {
         }
         if(cancelled)return true;
         float dx=x-sx,dy=y-sy;
-        if(Math.hypot(dx,dy)>10){
+        // Allow a finger covering the dots to settle without turning it into
+        // an accidental "previous" swipe. Preserve normal ring swipe thresholds.
+        if(Math.hypot(dx,dy)>(menuTouch()?19:10)){
             removeCallbacks(hold);cancelTap();dragging=true;face.held=NONE;
-            if(!quick&&!owner.locked){
+            if(!quick&&!owner.locked&&!menuTouch()){
                 face.shiftX=Math.min(14f,Math.max(-14f,dx*.22f));
                 face.shiftY=Math.min(14f,Math.max(-14f,dy*.22f));invalidate();
             }
@@ -192,6 +205,12 @@ final class DialView extends ViewGroup {
         if(what==MotionEvent.ACTION_UP){
             removeCallbacks(hold);face.held=NONE;boolean dragged=dragging;resetDrag();
             long duration=e.getEventTime()-start;
+            if(menuTouch()){
+                // A gesture that starts on the local menu can only open it or
+                // cancel. Never turn a slip off the button into a phone command.
+                if(duration>=0&&(!dragged||tap(boxes,x,y,false)==MORE))pressButton(MORE);
+                return true;
+            }
             if(owner.locked||!owner.dialVisible()||link.slot()!=downPhone||link.mode!=downMode)return true;
             if(dragged){
                 int direction=swipe(dx,dy,duration);

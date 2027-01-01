@@ -6,6 +6,8 @@ final class PadLogic {
     static final int DOUBLE_MS=265, HOLD_MS=560;
     private PadLogic(){}
     static int header(int h,boolean round){return round?28:Math.round(33+(h-200)*.12f);}
+    static int menuLeft(boolean round){return round?121:132;}
+    static int menuBottom(boolean round){return round?46:60;}
     static float verticalPoint(int h,boolean round){
         return Math.min(round?62f:83f,h*.5f-header(h,round)-8f);
     }
@@ -14,16 +16,21 @@ final class PadLogic {
         if(quick)return new int[][]{
             {0,0,0,0},{63,cy-96,137,cy-34},{64,cy-34,136,cy+34},{63,cy+34,137,cy+96},
             {0,0,0,0},{0,0,0,0},{0,0,0,0},{1,cy-34,64,cy+34},{136,cy-34,199,cy+34}};
+        // The three dots have their own corner. The previous-item button must
+        // never overlap the area below them, including for accessibility taps.
+        int split=menuLeft(round);
         return new int[][]{
-            {round?78:59,0,round?127:141,header},{0,header,200,cy-34},
+            {round?78:59,0,split,header},{0,header,split,cy-34},
             {57,cy-34,143,cy+34},{0,cy+34,200,h-header},{round?49:18,h-header,round?151:182,h},
-            {round?127:141,0,round?152:200,header},{round?48:0,0,round?78:59,header},
+            {split,0,200,menuBottom(round)},{round?48:0,0,round?78:59,header},
             {0,cy-34,57,cy+34},{143,cy-34,200,cy+34}};
     }
     static int tap(int[][] zones,float x,float y,boolean quick){
         for(int i=0;i<zones.length;i++) {
             int[] r=zones[i];if(x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3])return i;
         }
+        // Retain the original upper-ring action below the extended menu target.
+        if(!quick&&x>=zones[MORE][0]&&x<200&&y>=zones[MORE][3]&&y<zones[PREV][3])return PREV;
         return quick?LEFT:NONE;
     }
     static int swipe(float dx,float dy,long duration){

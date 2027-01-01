@@ -7,8 +7,8 @@ android {
         applicationId 'cn.qingbo.remote'
         minSdk 26
         targetSdk 35
-        versionCode project.name == 'watch' ? 10232 : 10231
-        versionName '1.2.3'
+        versionCode project.name == 'watch' ? 10262 : 10261
+        versionName '1.2.6'
         resConfigs 'zh', 'en'
     }
     sourceSets.main {

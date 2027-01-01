@@ -55,7 +55,7 @@ public class WatchRenderTest {
         try(ActivityController<WatchActivity> ac=Robolectric.buildActivity(WatchActivity.class).setup()){
             WatchActivity a=ac.get();assertFalse(a.roundScreen());
             ViewGroup host=(ViewGroup)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
-            for(int page:new int[]{0,1,2,4,5,6,9,10,11,WatchActivity.CROWN}){
+            for(int page:new int[]{0,1,2,4,5,6,9,10,11,WatchActivity.CROWN,WatchActivity.TWIST_TEST,WatchActivity.DISPLAY}){
                 a.showPage(page);
                 host.measure(View.MeasureSpec.makeMeasureSpec(378,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(496,View.MeasureSpec.EXACTLY));
                 host.layout(0,0,378,496);
@@ -85,5 +85,39 @@ public class WatchRenderTest {
             for(int n=0;n<9;n++)assertNotNull(f.getChildAt(n).getContentDescription());
             f.togglePanel();assertTrue(f.panel());a.onBackPressed();assertFalse(f.panel());
         }
+    }
+    @Test @Config(qualifiers="zh-rCN-w189dp-h248dp-notround-xhdpi")
+    public void wristAndDisplayControlsRenderOnRectangularWatch()throws Exception{
+        android.hardware.Sensor sensor=org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_GYROSCOPE);
+        org.robolectric.shadows.ShadowSensorManager sensors=org.robolectric.Shadows.shadowOf(
+                org.robolectric.RuntimeEnvironment.getApplication().getSystemService(android.hardware.SensorManager.class));
+        sensors.addSensor(sensor);
+        try(ActivityController<WatchActivity> ac=Robolectric.buildActivity(WatchActivity.class).setup()){
+            WatchActivity a=ac.get();
+            ViewGroup host=(ViewGroup)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+            org.robolectric.util.ReflectionHelpers.setField(a,"twistLevel",TwistDetector.HIGH);
+            TwistDetector detector=org.robolectric.util.ReflectionHelpers.getField(a,"detector");
+            detector.configure(TwistDetector.AUTO,TwistDetector.HIGH);
+            for(int page:new int[]{WatchActivity.MOTION,WatchActivity.TWIST_TEST,WatchActivity.DISPLAY,WatchActivity.GLOBAL}){
+                String name=page==WatchActivity.MOTION?"wrist-menu":page==WatchActivity.TWIST_TEST?"wrist-trial":
+                        page==WatchActivity.GLOBAL?"global-awake":"screen-awake";
+                if(page==WatchActivity.DISPLAY)a.getSharedPreferences("dial",0).edit().putBoolean("keepScreenOn",true).apply();
+                a.showPage(page);
+                if(page==WatchActivity.TWIST_TEST){
+                    for(int i=0;i<30;i++){
+                        android.hardware.SensorEvent e=org.robolectric.shadows.ShadowSensorManager.createSensorEvent(3,sensor.getType());
+                        e.sensor=sensor;e.timestamp=(1000L+i*20L)*1_000_000;
+                        e.values[0]=i<16?0:i<23?1.6f:-1.6f;
+                        sensors.sendSensorEventToListeners(e,sensor);
+                    }
+                }
+                host.measure(View.MeasureSpec.makeMeasureSpec(378,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(496,View.MeasureSpec.EXACTLY));
+                host.layout(0,0,378,496);
+                Bitmap b=Bitmap.createBitmap(378,496,Bitmap.Config.ARGB_8888);
+                host.draw(new Canvas(b));save(b,name);
+                assertTrue(host.getChildAt(0) instanceof SwipeBackScrollView);
+            }
+        }finally{sensors.removeSensor(sensor);}
     }
 }
